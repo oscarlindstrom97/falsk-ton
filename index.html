@@ -956,7 +956,7 @@ const time=()=>{
 };
 /* Ljuden kommer ur Falsk tons ljudpaket. De hörs bara på den gemensamma skärmen, aldrig medan Spotify spelar,
    och inget ljud skiljer vilden från de andra. Ljudet är en bonus: allt syns också. */
-const SND={logo:'01-ljudlogotyp',knapp:'02-knapp',val:'03-val',las:'04-las-lat',tema:'05-tema',vidare:'06-skicka-vidare',ned:'07-nedrakning',peka:'08-peka',vild:'09-avslojande',guld:'10-guldlaten',ratt:'11-ratt',fel:'12-fel',poang:'13-poang',seger:'14-seger'};
+const SND={logo:'01-ljudlogotyp',knapp:'02-knapp',las:'04-las-lat',ned:'07-nedrakning',peka:'08-peka',vild:'09-avslojande',guld:'10-guldlaten',ratt:'11-ratt',fel:'12-fel',poang:'13-poang',seger:'14-seger'};
 const raw={},buf={};let out=null,mute=!!load('falskton-tyst');
 const fetchAll=()=>Object.entries(SND).forEach(([k,f])=>raw[k]??=fetch(`ljud/${f}.mp3`).then(r=>r.ok?r.arrayBuffer():null).catch(()=>null));
 const decode=k=>buf[k]??=(raw[k]||Promise.resolve(null)).then(b=>b&&ac.decodeAudioData(b)).catch(()=>null);
@@ -1005,7 +1005,7 @@ const roll=()=>{
 
 const bindHold=(seen,shut=()=>{})=>{
   const b=$('#hold');if(!b)return;let t=0;
-  const on=()=>{t=Date.now();if(!JOIN){audio();snd('tema')}b.classList.add('on');seen()};
+  const on=()=>{t=Date.now();if(!JOIN)audio();b.classList.add('on');seen()};
   const off=()=>{if(!b.classList.contains('on'))return;b.classList.remove('on');if(Date.now()-t<350)$('#hint').textContent='Håll kvar fingret för att läsa';else shut()};
   b.onpointerdown=on;b.onpointerup=b.onpointercancel=b.onpointerleave=b.onblur=off;
   b.onkeydown=e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();if(!e.repeat)on()}};b.onkeyup=e=>{e.preventDefault();off()};b.oncontextmenu=e=>e.preventDefault();
@@ -1185,10 +1185,10 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden||JOIN||S?.v
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!JOIN&&S?.tel&&link&&!link.c.connected)link.c.reconnect()});
 addEventListener('hashchange',()=>location.reload());
 
-// Vilket ljud varje knapp har. '' = tyst, eftersom skärmen efteråt har ett eget ljud
-const FX={new:'logo',again:'logo',sel:'val',guess:'val',bonus:'val',right:'val',mode:'val',rounds:'val',wilds:'val',tel:'val',av:'val',lock:'las',lockg:'',mine:'vidare',play:'',cd:'',reveal:'',sound:'',show:'',next:''};
+// Menyer och val är tysta. Bara starten och den låsta låten hörs, resten av ljuden hör till spelets ögonblick
+const FX={new:'logo',again:'logo',lock:'las'};
 const A={
- sound:()=>{mute=!mute;store('falskton-tyst',mute||null);audio();if(out)out.gain.value=mute?0:.45;document.querySelectorAll('.snd').forEach(b=>{b.innerHTML=ic(mute?'tyst':'volym');b.setAttribute('aria-pressed',!mute)});if(!mute&&!busy())snd('val')},
+ sound:()=>{mute=!mute;store('falskton-tyst',mute||null);audio();if(out)out.gain.value=mute?0:.45;document.querySelectorAll('.snd').forEach(b=>{b.innerHTML=ic(mute?'tyst':'volym');b.setAttribute('aria-pressed',!mute)});},
  rules:()=>pop(RULES()),close:()=>dlg.close(),
  quit:()=>pop(`<h2 id="dt">Avsluta spelet?</h2><p>Poängen försvinner. Namnen finns kvar.</p><div class="row">${btn('close','Spela vidare','white small')}${btn('home','Avsluta spelet','white small')}</div>`),
  home:()=>{dlg.close();bye();S=null;store(KEY,null);draw(true)},
@@ -1224,7 +1224,7 @@ const A={
  lockg:()=>{S.steal=S.four[S.sel];count();go('result');snd(S.gain[S.imps[0]]?'ratt':'fel')},
  next:()=>S.round>=S.rounds?go('end'):round()
 };
-document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||b.disabled||JOIN)return;const a=b.dataset.a,f=FX[a]??'knapp';audio();if(f&&!busy())snd(f);A[a](+b.dataset.i,b.dataset)});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||b.disabled||JOIN)return;const a=b.dataset.a,f=FX[a];audio();if(f&&!busy())snd(f);A[a](+b.dataset.i,b.dataset)});
 document.addEventListener('input',e=>{const n=e.target.dataset.n;if(n!=null){setup.names[n]=e.target.value;store(NKEY,setup)}});
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.dataset.n!=null){const x=$('#p'+(+e.target.dataset.n+1));x?x.focus():e.target.blur()}});
 // Laddas sidan om mitt i ett hemligt val börjar vi om med överlämningen
