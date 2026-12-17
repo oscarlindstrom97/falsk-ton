@@ -248,6 +248,8 @@ dialog dl{margin:0 0 20px;border-radius:12px;overflow:hidden;background:var(--ti
 .ic{flex:none;width:28px;height:28px;overflow:visible}
 .btn:not(.white):not(.pick) .ic,.gold .ic{--acc:currentColor}
 .pink .btn .ic{--acc:currentColor}
+.tip{display:flex;align-items:center;justify-content:space-between;gap:4px 24px;width:auto;margin:10px max(24px,4vw) 0;padding:8px 24px;flex:none}.tip p{max-width:none}.tip .link{flex:none}.num{width:1.1em;flex:none;font-size:24px}
+@media(max-width:700px){.tip{flex-direction:column;align-items:flex-start;padding:12px 18px}.tip:has(.link){padding-bottom:4px}}
 .gold{display:flex;align-items:center;gap:14px}.gold .ic{width:32px;height:32px}
 .il{display:inline-flex;align-items:center;gap:10px}
 .x .ic{--acc:currentColor}
@@ -792,15 +794,17 @@ setup.av=fill(setup.av,setup.names.length);
 if(S)S.av=fill(S.av,(S.names||S.raw).length);
 
 const uniq=l=>{const seen={};return l.map((n,i)=>{n=n.trim()||'Spelare '+(i+1);const k=n.toLowerCase();seen[k]=(seen[k]||0)+1;return seen[k]>1?n+' '+seen[k]:n})};
-const game=()=>{
+const game=trial=>{
   const tel=S?.tel?{tel:true,net:S.net,ids:S.ids,raw:S.raw,av:S.av}:{av:[...setup.av]};
   const names=uniq(tel.tel?S.raw:setup.names);
   S={...tel,gid:Date.now().toString(36),names,rounds:setup.rounds,round:0,score:names.map(()=>0),themes:plan(),played:[],log:[]};
-  round();
+  round(trial);
 };
-const round=()=>{
+// Provrundan är runda 0: som vanligt, men utan guldlåt och poäng. Dess tema läggs sist, så att runda 1 får ett nytt
+const round=trial=>{
   const n=S.names.length;
-  Object.assign(S,{round:S.round+1,theme:S.themes[S.round%THEMES.length],imps:mix(S.names.map((_,i)=>i)).slice(0,duo()?2:1),turn:0,picks:[],order:mix(S.names.map((_,i)=>i)),gold:rnd(n),at:0,t0:0,bonus:[],right:[],mode:{},steal:null,gain:null,sel:null,seen:false,shown:false,guess:[],votes:[],note:[],all:[]});
+  if(S.trial)S.themes.push(S.themes.shift());
+  Object.assign(S,{trial:!!trial,round:trial?0:S.round+1,theme:S.themes[S.round%THEMES.length],imps:mix(S.names.map((_,i)=>i)).slice(0,duo()?2:1),turn:0,picks:[],order:mix(S.names.map((_,i)=>i)),gold:trial?-1:rnd(n),at:0,t0:0,bonus:[],right:[],mode:{},steal:null,gain:null,sel:null,seen:false,shown:false,guess:[],votes:[],note:[],all:[]});
   if(S.played.length+n>SONGS.length-12)S.played=[];
   if(S.tel){S.names.forEach(()=>S.all.push(deal()));go('choose')}else go('pass');
 };
@@ -827,7 +831,8 @@ const count=()=>{
   S.names.forEach((_,i)=>{if(wild(i))return;const r=S.right.includes(i),m=S.bonus.includes(i)?S.mode[i]||'two':'';g[i]=m==='double'?(r?4:-2):r?2:0});
   S.imps.forEach(i=>g[i]=caught?(S.steal===THEMES[S.theme].t?2:0):3);
   const u=[...(load('falskton-teman')||[]),THEMES[S.theme].t];store('falskton-teman',u.length<THEMES.length?u:[]);
-  S.gain=g;S.caught=caught;(S.log=S.log||[]).push({imps:S.imps,free:!caught,right:S.right});g.forEach((p,i)=>S.score[i]+=p);S.played.push(...S.picks);
+  S.gain=g;S.caught=caught;S.played.push(...S.picks);
+  if(!S.trial){(S.log=S.log||[]).push({imps:S.imps,free:!caught,right:S.right});g.forEach((p,i)=>S.score[i]+=p)}
 };
 
 // Innehållet hamnar högst upp i rutan så att fingret inte täcker det
@@ -846,7 +851,8 @@ const honours=()=>{
 };
 const ranks=()=>S.names.map((n,i)=>({n,i,p:S.score[i]})).sort((a,b)=>b.p-a.p);
 
-const roundsRow=()=>`<div class="li full"><b>Rundor</b><span class="seg end">${[1,3,5].map(r=>`<button data-a="rounds" data-i="${r}" aria-pressed="${setup.rounds===r}">${r}</button>`).join('')}</span></div>${many()?`<div class="li full"><b>Antal vilda</b><span class="seg end">${[1,2].map(r=>`<button data-a="wilds" data-i="${r}" aria-pressed="${(setup.wilds||2)===r}">${r}</button>`).join('')}</span></div>`:''}`;
+const trialOn=()=>setup.trial!==false, setTrial=on=>{setup.trial=on;store(NKEY,setup)};
+const roundsRow=()=>`<div class="li full"><span><b>Provrunda först</b><span class="sub">Med förklaringar, utan poäng</span></span><span class="seg end" role="group" aria-label="Provrunda först">${[[1,'Ja'],[0,'Nej']].map(([v,l])=>`<button data-a="trial" data-i="${v}" aria-pressed="${trialOn()===!!v}">${l}</button>`).join('')}</span></div><div class="li full"><b>Rundor</b><span class="seg end">${[1,3,5].map(r=>`<button data-a="rounds" data-i="${r}" aria-pressed="${setup.rounds===r}">${r}</button>`).join('')}</span></div>${many()?`<div class="li full"><b>Antal vilda</b><span class="seg end">${[1,2].map(r=>`<button data-a="wilds" data-i="${r}" aria-pressed="${(setup.wilds||2)===r}">${r}</button>`).join('')}</span></div>`:''}`;
 // Mobilläget behöver en egen webbadress: claude.ai-sidan är inramad och får inte öppna kontakten
 const PUBLIC='https://falskton.helspik.se/', CANTEL=self===top&&!!self.crypto?.subtle&&/^http/.test(location.protocol);
 const telStart=()=>CANTEL?`<section class="card"><header class="mono"><span>Alla på varsin enhet</span></header><div class="li" style="padding-block:14px"><span>Den här skärmen visar en QR-kod. Skanna, skriv namn och ni är med. Ingen app och inget konto.</span></div>${roundsRow()}</section>${btn('room','Visa QR-koden')}<p id="neterr" role="alert"></p>`
@@ -856,6 +862,26 @@ const done=(l,what,a='',sub)=>`<section class="card${two()}"><header class="mono
 
 const waits=l=>S.names.filter((_,i)=>l[i]==null).length;
 const waitTxt=l=>waits(l)?`<p>Väntar på ${waits(l)} till. Ni kan gå vidare ändå.</p>`:'<p>Alla är klara!</p>';
+// Provrundans förklaringar: en mening per moment. Samma text för alla, så att den inte röjer vilden
+const TIP={
+ choose:()=>`Alla väljer en låt som passar temat. ${W('Vilden','De vilda')} får chansa efter en ledtråd.`,
+ pass:()=>S.tel?'Välj låt här i hemlighet om den egna enheten krånglar.':'Skicka runt enheten. Var och en väljer sin låt i hemlighet.',
+ secret:()=>'Läs rutan för dig själv, välj en låt och lås. Säg ingenting.',
+ table:()=>'Nu gäller det att höra vems låt som inte riktigt passar in.',
+ test:()=>'Det här testet gör ni en gång per kväll.',
+ listen:()=>'Lyssna, pausa och låt sedan den som valde låten försvara den med en mening.',
+ point:()=>S.tel?`Prata ihop er först. Rösta sedan på ${W('den ni tror är vilden','en av dem ni tror är vilda')}.`:`Prata ihop er först. Sedan pekar alla samtidigt på ${W('den de tror är vilden','en av dem de tror är vilda')}.`,
+ reveal:()=>`Vänta med temat. ${W('Vilden','De vilda')} kan få chansen att gissa det.`,
+ votes:()=>`Om minst hälften hade rätt är ${W('vilden avslöjad','de vilda avslöjade')}.`,
+ steal:()=>`Rätt tema räddar 2 poäng${W('',' var')}.`,
+ result:()=>'Från runda 1 räknas poängen. Då är en låt guldlåt: gissa årtiondet rätt och få en bonus.'
+};
+const tip=()=>S.trial?`<aside class="card tip"><p>${TIP[S.v]?.()||''}</p>${S.v==='result'?'':'<button class="link" data-a="skip">Hoppa över provrundan</button>'}</aside>`:'';
+// Ljudtestet kommer före kvällens första låt. Låten är ingen av spelarnas, så den röjer inget
+const TKEY='falskton-ljudtest', needTest=()=>Date.now()-(load(TKEY)||0)>432e5;
+const probe=()=>{if(S.probe==null)S.probe=mix(SONGS).find(s=>!S.picks.includes(s.i)&&!S.played.includes(s.i)).i;return SONGS[S.probe]};
+const HOME=/iPhone|iPad/.test(navigator.userAgent)||/Mac/.test(navigator.userAgent)&&navigator.maxTouchPoints>1?'Tryck på webbläsarens namn högst upp till vänster för att komma tillbaka hit.':/Android/.test(navigator.userAgent)?'Svep bakåt eller öppna webbläsaren igen för att komma tillbaka hit.':'Byt tillbaka till den här fliken.';
+const steps=(h,l)=>`<section class="card"><header class="mono"><span>${h}</span></header>${l.map((x,i)=>`<div class="li"><b class="num">${i+1}</b><span>${x}</span></div>`).join('')}</section>`;
 const heardTxt=()=>S.at===S.gold?'Gissa årtionde':!S.t0?'Hoppa över låten':S.at+1<S.names.length?'Nästa låt':S.tel?'Dags att rösta':'Dags att peka';
 const V={
  lobby:()=>['deep waves',`<main><div class="cols"><div class="stack"><h1 tabindex="-1">Skanna och var med</h1><div class="qr" id="qr" role="img" aria-label="QR-kod för att gå med"></div><p>Rikta kameran mot koden.</p></div>
@@ -884,7 +910,11 @@ const V={
   <div class="stack"><section class="card"><header class="mono"><span>Sex låtar</span><span>Välj en</span></header>${S.opts.map(i=>`<button class="li" data-a="sel" data-i="${i}" aria-pressed="${S.sel===i}"><span class="box"></span><span><b>${esc(SONGS[i].t)}</b><span class="sub">${esc(SONGS[i].a)}</span></span></button>`).join('')}</section>
    ${btn('lock',ic('las')+'Lås låten','',S.sel==null||!S.seen?'disabled':'')}<div id="need" ${S.seen?'hidden':''}><p>Håll på rutan och läs innan du låser.</p><button class="link" data-a="back">Inte ${esc(S.names[S.turn])}? Gå tillbaka</button></div></div></div></main>`]},
 
- table:()=>['ice waves',`<main><div class="cols"><div class="stack"><h1 tabindex="-1">${S.tel?'Nu lyssnar ni':'Lägg enheten på bordet'}</h1><p class="lead">Nu spelas låtarna en i taget, max ${max()} sekunder var. Den som valde låten försvarar den sedan med en enda mening.</p><p class="lead">Tips: lägg Spotify och spelet bredvid varandra på skärmen, så ser ni klockan hela tiden.</p><div>${btn('listen','Första låten')}</div></div>${funk('lyssnar','show')}</div></main>`],
+ table:()=>['ice waves',`<main><div class="cols"><div class="stack"><h1 tabindex="-1">${S.tel?'Nu lyssnar ni':'Lägg enheten på bordet'}</h1><p class="lead">Nu spelas låtarna en i taget, max ${max()} sekunder var. Den som valde låten försvarar den sedan med en enda mening.</p><p class="lead">Tips: lägg Spotify och spelet bredvid varandra på skärmen, så ser ni klockan hela tiden.</p><div>${btn('listen',needTest()?'Till ljudtestet':'Första låten')}</div></div>${funk('lyssnar','show')}</div></main>`],
+
+ test:()=>{const s=probe(),a=(t,c='')=>`<a class="btn ${c}" data-a="probe" target="_blank" rel="noopener" href="https://open.spotify.com/track/${s.s}">${ic('spela')}<span>${t}</span></a>`,k=S.tested||0;return['ice',`<main><div class="cols"><div class="stack"><h1 tabindex="-1">${['Testa ljudet','Hörde alla?','Prova det här'][k]}</h1><p class="lead">${['Innan första låten kollar vi att Spotify fungerar här.','Pausa testlåten innan ni går vidare.','Testa sedan igen, eller kör ändå.'][k]}</p>
+  <div class="row">${k===0?a('Testa i Spotify')+btn('tested','Hoppa över testet','white'):k===1?btn('tested','Ja, första låten')+btn('nosound','Nej','white'):a('Testa igen')+btn('tested','Kör ändå','white')}</div></div>
+  ${k===2?steps('Om det är tyst eller fel låt',['Höj volymen och kolla att rätt högtalare är vald i Spotify.','Logga in i Spotify och försök igen.','Utan Premium kan Spotify spela reklam eller en annan låt först. Tryck då fram rätt låt för hand.']):steps('Så går det till',['Spotify öppnas med en låt som ingen av er har valt.','Höj volymen tills alla hör, och pausa.',HOME])}</div></main>`]},
 
  listen:()=>{const p=S.order[S.at],s=SONGS[S.picks[p]];return['ice',`<main><div class="cols"><div class="stack"><span class="mono">Låt ${S.at+1} av ${S.names.length}</span><h2 tabindex="-1" style="${fit(wide(S.names[p]),11,innerWidth>700?56:142)}"><span class="wl">${av(p)}<span>${esc(S.names[p])} valde</span></span></h2>
    <section class="card song"><header class="mono"><span>Låten</span></header><div><h2>${esc(s.t)}</h2><p class="lead">${esc(s.a)}</p></div></section>
@@ -910,20 +940,20 @@ const V={
 
  result:()=>{const T=THEMES[S.theme],top=Math.max(1,...S.score),last=S.round>=S.rounds,stole=S.caught&&S.gain[S.imps[0]];return['ice',`<main><div class="cols" style="align-items:start"><div class="stack"><div class="verdict">${funk(S.caught?(stole?'lurig':'nervos'):'oberord')}<span class="stamp">${S.caught?(stole?W('Avslöjad men listig','Avslöjade men listiga'):W('Avslöjad','Avslöjade')):W('Vilden kom undan','De vilda kom undan')}</span></div>
   <h2 tabindex="-1">Temat var ${low(T.t)}</h2><section class="card${two()}"><header class="mono"><span>Låtarna</span></header>${S.order.map(p=>`<div class="li" ${wild(p)?'style="background:var(--deep);color:var(--ice)"':''}>${av(p)}<span><b>${esc(SONGS[S.picks[p]].t)}</b><span class="sub">${esc(S.names[p])}${wild(p)?W(', vilden',', vild'):''}</span></span></div>`).join('')}</section></div>
-  <div class="stack"><section class="card${two()}"><header class="mono"><span>Ställning</span><span>Runda ${S.round} av ${S.rounds}</span></header>${ranks().map(r=>`<div class="li ${r.p===ranks()[0].p&&r.p>0?'top':''}" data-r="${r.i}">${av(r.i)}<b>${esc(r.n)}</b><span class="track"><i style="width:${Math.max(0,r.p)/top*100}%"></i></span><span class="mono" style="width:3em;text-align:right">${plus(S.gain[r.i])}</span><b class="pts" style="width:1.6em;text-align:right">${r.p<0?'−'+-r.p:r.p}</b></div>`).join('')}<div class="total"><span class="mono">${ranks().filter(r=>r.p===ranks()[0].p).length>1?'Delad ledning':`<span class="il">${av(ranks()[0].i)}Leder: ${esc(ranks()[0].n)}</span>`}</span><strong>${ranks()[0].p}</strong></div></section>${btn('next',last?'Visa vinnaren':'Nästa runda')}</div></div></main>`]},
+  <div class="stack">${S.trial?`<section class="card${two()}"><header class="mono"><span>Så hade poängen blivit</span><span>Räknas inte</span></header>${S.names.map((n,i)=>i).sort((x,y)=>S.gain[y]-S.gain[x]).map(i=>`<div class="li">${av(i)}<b>${esc(S.names[i])}</b><b class="pts end">${plus(S.gain[i])}</b></div>`).join('')}</section>${btn('next','Starta runda 1')}`:`<section class="card${two()}"><header class="mono"><span>Ställning</span><span>Runda ${S.round} av ${S.rounds}</span></header>${ranks().map(r=>`<div class="li ${r.p===ranks()[0].p&&r.p>0?'top':''}" data-r="${r.i}">${av(r.i)}<b>${esc(r.n)}</b><span class="track"><i style="width:${Math.max(0,r.p)/top*100}%"></i></span><span class="mono" style="width:3em;text-align:right">${plus(S.gain[r.i])}</span><b class="pts" style="width:1.6em;text-align:right">${r.p<0?'−'+-r.p:r.p}</b></div>`).join('')}<div class="total"><span class="mono">${ranks().filter(r=>r.p===ranks()[0].p).length>1?'Delad ledning':`<span class="il">${av(ranks()[0].i)}Leder: ${esc(ranks()[0].n)}</span>`}</span><strong>${ranks()[0].p}</strong></div></section>${btn('next',last?'Visa vinnaren':'Nästa runda')}`}</div></div></main>`]},
 
  end:()=>{const r=ranks(),w=r.filter(x=>x.p===r[0].p);return['deep',`<main><h2>${w.length>1?'Delad seger':'Vinnare'}</h2><h1 class="giant" tabindex="-1" style="${w.length>1?'font-size:clamp(36px,6.5vw,84px)':fit(wide(w[0].n),24)}">${w.length>1?`<span class="em">${w.map(x=>av(x.i)+esc(x.n)).join(' & ')}</span>`:wl([w[0].i])}</h1><div class="cols" style="align-items:end"><section class="card${two()}"><header class="mono"><span class="il">${ic('pokal')}Slutresultat</span><span>${S.rounds} ${S.rounds>1?'rundor':'runda'}</span></header>${r.map(x=>`<div class="li">${av(x.i)}<b>${esc(x.n)}</b><b class="pts end">${x.p<0?'−'+-x.p:x.p}</b></div>`).join('')}</section><div class="stack">${many()?'':funk('triumf','medal')}${honours()}<div class="row">${btn('again','Spela igen')}${S.tel?btn('lobby','Till QR-koden','white'):btn('home','Ändra spelare','white')}</div></div></div></main>`]}
 };
-const STEP={lobby:'Gå med',choose:'Välj låt',pass:'Välj låt',secret:'Välj låt',table:'Lyssna',listen:'Lyssna',decade:'Guldlåt',point:'Peka',reveal:'Avslöjande',votes:'Avslöjande',steal:'Sista chansen',result:'Poäng',end:'Slut'};
+const STEP={lobby:'Gå med',choose:'Välj låt',pass:'Välj låt',secret:'Välj låt',table:'Lyssna',test:'Ljudtest',listen:'Lyssna',decade:'Guldlåt',point:'Peka',reveal:'Avslöjande',votes:'Avslöjande',steal:'Sista chansen',result:'Poäng',end:'Slut'};
 
-const PH={choose:0,pass:0,secret:0,table:1,listen:1,decade:1,point:2,reveal:3,votes:3,steal:3,result:4};
+const PH={choose:0,pass:0,secret:0,table:1,test:1,listen:1,decade:1,point:2,reveal:3,votes:3,steal:3,result:4};
 const bars=(k,t)=>k==null?'':`<span class="phase" role="img" aria-label="Steg ${k+1} av 5: ${['Välj låt','Lyssna',t?'Rösta':'Peka','Avslöjande','Poäng'][k]}">${[0,1,2,3,4].map(i=>`<i class="${i<k?'did':i===k?'now':''}"></i>`).join('')}</span>`;
 const sound=()=>`<button class="snd" data-a="sound" aria-label="Ljud" aria-pressed="${!mute}">${ic(mute?'tyst':'volym')}</button>`;
 const draw=(focus)=>{
   clearInterval(tick);
   const v=S?S.v:'start',[c,h]=V[v]();
   app.className=c+(focus?' enter':'');
-  app.innerHTML=(S?`<div class="hud"><span>${S.round?"<i class=wide>Falsk ton · </i>":"Falsk ton"}${S.round?`Runda ${S.round}/${S.rounds}`:''}</span>${S.tel?'<span id="net"></span>':''}${bars(PH[v],S.tel)}<span class="step">${S.tel&&v==='point'?'Rösta':STEP[v]}</span>${sound()}<button data-a="rules">Regler</button><button data-a="quit">Avsluta</button></div>`:'')+h;
+  app.innerHTML=(S?`<div class="hud"><span>${S.trial?'Provrunda':S.round?`<i class=wide>Falsk ton · </i>Runda ${S.round}/${S.rounds}`:'Falsk ton'}</span>${S.tel?'<span id="net"></span>':''}${bars(PH[v],S.tel)}<span class="step">${S.tel&&v==='point'?'Rösta':STEP[v]}</span>${sound()}<button data-a="rules">Regler</button><button data-a="quit">Avsluta</button></div>${tip()}`:'')+h;
   if(v==='listen'){beeped=S.t0&&Date.now()>S.t0+max()*1e3;time();tick=setInterval(time,100)}
   if(v==='secret')bindHold(seeHost);
   if(v==='reveal'&&!S.rolled){roll();return}
@@ -1080,12 +1110,13 @@ const setPick=(i,x)=>{
 const picked=()=>{if(S.names.every((_,i)=>S.picks[i]!=null))go('table');else go('choose')};
 const view=i=>{
   if(S.v==='lobby')return{v:'lobby',name:uniq(S.raw)[i],av:S.av[i],off:S.av.filter((_,x)=>x!==i)};
-  const T=THEMES[S.theme],me=wild(i),duo=S.imps.length>1,o={v:'wait',name:S.names[i],av:S.av[i],k:S.gid+S.round,r:[S.round,S.rounds],f:PH[S.v],secret:{me,duo,big:me?T.h:T.t}};
+  const T=THEMES[S.theme],me=wild(i),duo=S.imps.length>1,o={v:'wait',name:S.names[i],av:S.av[i],k:S.gid+S.round,r:[S.round,S.rounds],trial:S.trial?1:0,f:PH[S.v],secret:{me,duo,big:me?T.h:T.t}};
   const wait=(t,s='')=>Object.assign(o,{t,s});
   const p=S.order[S.at],s=S.picks[p]!=null?SONGS[S.picks[p]]:null;
   switch(S.v){
     case'choose':case'pass':case'secret':return S.picks[i]==null?{...o,v:'choose',opts:S.all[i].map(x=>[x,SONGS[x].t,SONGS[x].a]),note:S.note[i]||''}:wait('Låten är låst',`Du valde ${SONGS[S.picks[i]].t}. Vänta på de andra.`);
     case'table':return wait('Titta upp!','Nu spelas låtarna på den gemensamma skärmen.');
+    case'test':return wait('Titta upp!','Ljudet testas på den gemensamma skärmen.');
     case'listen':return p===i?wait('Din låt!','Försvara den med en mening när den har spelats.'):wait('Lyssna',`${S.names[p]} valde ${s.t}.`);
     case'decade':{const g=SONGS[S.picks[S.order[S.gold]]];if(S.shown)return wait(S.bonus.includes(i)?'Rätt!':'Det var '+dec(g.y),S.bonus.includes(i)?'Du får en bonus när ni röstar.':'Ingen bonus den här gången.');return S.guess[i]==null?{...o,v:'decade',song:g.t,by:g.a}:wait('Svaret är låst','Vänta på de andra.')}
     case'point':return S.votes[i]==null?{...o,v:'vote',who:S.names.map((n,x)=>[x,n,song(x),S.av[x]]).filter(x=>x[0]!==i),bonus:S.bonus.includes(i)}:wait('Rösten är låst','Vänta på de andra.');
@@ -1145,18 +1176,19 @@ const phone=()=>{
     vote:()=>['deep',`<h1>${D.secret.duo?'Vilka är vilda?':'Vem är vilden?'}</h1>${D.secret.duo?'<p>Två av er är vilda. Det räcker att hitta en.</p>':''}${D.bonus?`<section class="card"><header class="mono"><span>Din bonus</span></header>${[['two','Två gissningar','2 poäng om en är rätt.'],['double','Dubbelt','Rätt ger 4 poäng, fel ger −2.']].map(([m,t,s])=>`<button class="li" data-p="mode" data-m="${m}" aria-pressed="${mode===m}"><span class="box"></span><span><b>${t}</b><span class="sub">${s}</span></span></button>`).join('')}</section>`:''}${!D.bonus||mode?`<section class="card"><header class="mono"><span>${mode==='two'?'Välj två':'Välj en'}</span></header>${D.who.map(w=>pick(w[0],w[1],w[2],w[3])).join('')}</section>${ok('Lås rösten',sel.length===(mode==='two'?2:1))}`:''}${secret()}`],
     steal:()=>['deep',`<h1>En sista chans</h1><p class="lead">Vad var temat? Din ledtråd var <b>${esc(D.secret.big)}</b>.</p>${D.with?`<p>Kom överens med ${esc(D.with)}. Den som låser först svarar för er båda.</p>`:''}<section class="card"><header class="mono"><span>Temat var</span></header>${D.four.map((t,i)=>pick(i,t)).join('')}</section>${ok('Lås svaret',sel.length)}`],
     wait:()=>['deep vinyl',`<h1>${esc(D.t)}</h1><p class="lead">${esc(D.s)}</p>${secret()}`],
-    score:()=>['ice waves',`<h2>${esc(D.t)}</h2><section class="card"><header class="mono"><span class="il">${face(D.av)}${esc(D.name)}</span></header>${D.gain==null?'':`<div class="li"><b>Den här rundan</b><b class="pts end">${plus(D.gain)}</b></div>`}<div class="total"><span class="mono">Poäng</span><strong>${D.sum<0?'−'+-D.sum:D.sum}</strong></div></section>${D.gain==null?'':funk(D.gain>0?'triumf':D.gain<0?'nervos':'oberord')}`],
+    score:()=>['ice waves',`<h2>${esc(D.t)}</h2><section class="card"><header class="mono"><span class="il">${face(D.av)}${esc(D.name)}</span></header>${D.gain==null?'':`<div class="li"><b>Den här rundan</b><b class="pts end">${plus(D.gain)}</b></div>`}${D.trial?'<div class="li">Provrundan räknas inte.</div>':`<div class="total"><span class="mono">Poäng</span><strong>${D.sum<0?'−'+-D.sum:D.sum}</strong></div>`}</section>${D.gain==null?'':funk(D.gain>0?'triumf':D.gain<0?'nervos':'oberord')}`],
     late:()=>['deep vinyl','<h1>Spelet är igång</h1><p>Vänta kvar här. Du kan gå med när de är klara.</p>'],
     full:()=>['deep vinyl','<h1>Det är fullt</h1><p>Sexton spelare är max.</p>'],
     bye:()=>['ice waves','<h1>Tack för spelet!</h1><p>Spelet är avslutat. Skanna en ny kod för att spela igen.</p>'+funk('funk')]
   };
+  const PT={choose:'Håll på rutan, läs och välj en låt som passar. Visa ingen.',vote:'Vems låt passade sämst? Din röst är hemlig.'};
   let last=Date.now();
   // Spelet svarar på varje hälsning. Blir det tyst ska det synas, annars sitter man och väntar på en gammal skärm
-  const netTxt=()=>D.v==='name'||D.v==='load'||D.v==='bye'?'':!up?'Ansluter …':Date.now()-last>15000?'Väntar på spelet …':D.r?`Runda ${D.r[0]}/${D.r[1]}`:'';
+  const netTxt=()=>D.v==='name'||D.v==='load'||D.v==='bye'?'':!up?'Ansluter …':Date.now()-last>15000?'Väntar på spelet …':D.trial?'Provrunda':D.r?`Runda ${D.r[0]}/${D.r[1]}`:'';
   const net=()=>{const n=$('#net'),t=netTxt();if(n&&n.textContent!==t)n.textContent=t};
   const show=()=>{
     const[c,h]=P[D.v]();app.className='phone '+c;
-    app.innerHTML=`<div class="hud"><span class="il">${D.av!=null&&D.v!=='lobby'?face(D.av):''}${esc(D.name||'Falsk ton')}</span>${bars(D.f,1)}<span id="net" role="status">${netTxt()}</span></div><main>${h}</main>`;
+    app.innerHTML=`<div class="hud"><span class="il">${D.av!=null&&D.v!=='lobby'?face(D.av):''}${esc(D.name||'Falsk ton')}</span>${bars(D.f,1)}<span id="net" role="status">${netTxt()}</span></div>${D.trial&&PT[D.v]?`<aside class="card tip"><p>${PT[D.v]}</p></aside>`:''}<main>${h}</main>`;
     let fresh=false;bindHold(()=>{if(me.peek!==D.k){me.peek=D.k;store(PK,me);fresh=true}},()=>{if(fresh&&D.v==='choose')show()});
   };
   const beat=()=>{if(me.in&&link?.up&&D.v!=='bye')link.send('host',{id:me.id,name:me.name,av:me.av,q,act})};
@@ -1203,11 +1235,17 @@ const A={
  kick:i=>{S.ids.splice(i,1);S.raw.splice(i,1);S.av.splice(i,1);keep()},
  help:i=>{S.turn=i;go('pass')},
  lobby:()=>{S={tel:true,net:S.net,ids:S.ids,raw:S.raw,av:S.av};go('lobby')},
- new:game,again:game,
+ trial:i=>{setTrial(!!i);draw()},
+ skip:()=>pop(`<h2 id="dt">Hoppa över provrundan?</h2><p>Runda 1 börjar direkt, med ett nytt tema.</p><div class="row">${btn('close','Fortsätt öva','white small')}${btn('skipped','Starta runda 1','white small')}</div>`),
+ skipped:()=>{dlg.close();if(S?.trial){setTrial(false);round()}},
+ new:()=>game(trialOn()),again:()=>game(false),
+ probe:()=>setTimeout(()=>{if(S?.v==='test'){S.tested=1;keep()}},400),
+ nosound:()=>{S.tested=2;go('test')},
+ tested:()=>{store(TKEY,Date.now());if(S.tested)S.played.push(S.probe);go('listen')},
  mine:()=>{S.opts=S.tel?S.all[S.turn]:deal();S.sel=null;S.seen=false;go('secret')},
  sel:i=>{S.sel=i;keep()},
  lock:()=>{if(S.tel){if(setPick(S.turn,S.sel))picked();else{S.opts=S.all[S.turn];S.sel=null;keep();pop(`<h2 id="dt">Någon hann före</h2><p>Den låten är tagen. Välj en annan.</p>${btn('close','Okej','white small')}`)}return}S.picks[S.turn]=S.sel;S.turn++;go(S.turn<S.names.length?'pass':'table')},
- listen:()=>go('listen'),
+ listen:()=>go(needTest()?'test':'listen'),
  back:()=>go(S.tel&&S.v==='pass'?'choose':'pass'),
  redo:()=>{S.t0=0;go('listen')},
  play:()=>{if(!S.t0){S.t0=Date.now()+LEAD*1e3;time.back=false;store(KEY,S);setBells()}},
@@ -1222,7 +1260,7 @@ const A={
  voted:()=>{if(S.right.length*2>=others()){const T=THEMES[S.theme];S.four=mix([T,...mix(THEMES.filter(x=>x.h===T.h&&x!==T)).slice(0,3)]).map(x=>x.t);S.sel=null;go('steal')}else{count();go('result')}},
  guess:i=>{S.sel=i;keep()},
  lockg:()=>{S.steal=S.four[S.sel];count();go('result');snd(S.gain[S.imps[0]]?'ratt':'fel')},
- next:()=>S.round>=S.rounds?go('end'):round()
+ next:()=>S.trial?(setTrial(false),round()):S.round>=S.rounds?go('end'):round()
 };
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||b.disabled||JOIN)return;const a=b.dataset.a,f=FX[a];audio();if(f&&!busy())snd(f);A[a](+b.dataset.i,b.dataset)});
 document.addEventListener('input',e=>{const n=e.target.dataset.n;if(n!=null){setup.names[n]=e.target.value;store(NKEY,setup)}});
